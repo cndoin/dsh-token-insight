@@ -1,0 +1,63 @@
+{
+  "name": "dsh-token-insight",
+  "version": "0.2.0",
+  "description": "Token usage panel for DeepSeek Harness (DSH): today by time of day, last 7 / 30 days, per model. Billing matches the official @deepseek-ai/dsh-token-meter projection.",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/",
+    "docs/",
+    "cordis.patch.yml",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek",
+    "deepseek-harness",
+    "token-usage",
+    "token-meter",
+    "usage-statistics",
+    "cordis"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cndoin/dsh-token-insight.git"
+  },
+  "homepage": "https://github.com/cndoin/dsh-token-insight#readme",
+  "bugs": {
+    "url": "https://github.com/cndoin/dsh-token-insight/issues"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "test": "node scripts/selftest.mjs && node scripts/test-raw.mjs && node scripts/test-host.mjs",
+    "test:core": "node scripts/selftest.mjs",
+    "test:raw": "node scripts/test-raw.mjs",
+    "test:host": "node scripts/test-host.mjs",
+    "test:client": "node scripts/test-client.cjs",
+    "compare": "node scripts/compare-official.mjs",
+    "preview": "node scripts/make-preview.cjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
+    }
+  }
+}
