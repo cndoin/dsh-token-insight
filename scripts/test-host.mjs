@@ -120,12 +120,17 @@ function createRequest({ method = 'GET', url = '/', headers = {}, body } = {}) {
   return req
 }
 
+/** 替身为第 index 个会话生成的 id。断言与替身共用这一处，避免两边格式漂移。 */
+function persistenceId(index) {
+  return `session-test-${index}`
+}
+
 /** 用真实会话构造持久化服务替身。 */
 function createPersistence(sessions) {
   const store = new Map(
     sessions.map((s, index) => [
-      `session-test-${index}`,
-      { id: `session-test-${index}`, header: { id: `session-test-${index}`, createdAt: 1, delegationDepth: 0 }, events: s.events },
+      persistenceId(index),
+      { id: persistenceId(index), header: { id: persistenceId(index), createdAt: 1, delegationDepth: 0 }, events: s.events },
     ]),
   )
   return {
@@ -396,20 +401,28 @@ await checkAsync('只有 webServer、没有持久化时，快照为 0 而不是�
 })
 
 await checkAsync('某个会话读不出来时跳过它，其余照常统计', async () => {
+  // 替身为每个会话造的 id 是 `session-test-${index}`，所以「以 0 结尾」会命中
+  // 0、10、20… 这类下标，数量随真实会话数变化，不是固定 1 个。
+  // 期望值必须用同一个谓词算出来，否会出现「夹具一变，断言就错」的假失败。
+  const breaksSession = (id) => String(id).endsWith('0')
+  const brokenCount = sessions.filter((_, index) => breaksSession(persistenceId(index))).length
+  // 守住前提：真弄坏了会话才叫「跳过」测试。若一个都没坏，本用例就失去意义。
+  assert.ok(brokenCount > 0, '夹具里没有任何会话匹配「以 0 结尾」，本用例没有真正制造读取失败')
+
   const brokenWeb = createWebServer()
   const partial = createPersistence(sessions)
   const originalOpen = partial.open
   partial.open = async (id) => {
-    if (String(id).endsWith('0')) throw new Error('corrupt-session')
+    if (breaksSession(id)) throw new Error('corrupt-session')
     return originalOpen(id)
   }
   const { } = await bootPlugin({ webServer: brokenWeb, sessionPersistence: partial })
   const res = createResponse()
   await brokenWeb.routes.get(SNAPSHOT)(createRequest(), res)
-  // 读失败的那个会话被跳过，但不能连累其他会话
+  // 读失败的会话被跳过，但不能连累其他会话
   assert.equal(res.status, 200)
   const body = res.json()
-  assert.equal(body.meta.persistedSessions, sessions.length - 1)
+  assert.equal(body.meta.persistedSessions, sessions.length - brokenCount)
   assert.ok(body.totals.total > 0)
 })
 
