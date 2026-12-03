@@ -13,12 +13,15 @@ name: CI
 #   test:client test-client.cjs needs react/react-dom installed from a hardcoded developer
 #                               path; exits 2 here.
 #
-# Running `npm test` would chain core + raw + host and be red on every push. A permanently red
-# badge teaches people to ignore the badge, so this runs the one suite that is a real test of
-# the code rather than of the machine it is running on.
+# Running `npm test` chains core + raw + host and is red on every push. A permanently red badge
+# teaches people to ignore the badge, so this runs the suite that tests the code rather than the
+# machine. The other three need a checked-in fixture before they can run here.
 #
-# The three excluded suites are worth keeping. They just need a fixture, not a developer's home
-# directory, before they can run here.
+# NODE VERSION. The package declares "engines": { "node": ">=22.13.0" } because zstd support
+# (zlib.zstdCompressSync) landed in Node 22 and DSH session logs are zstd-compressed. An earlier
+# version of this workflow tested Node 20 and failed 9 of 15 checks with
+# "zlib.zstdCompressSync is not a function" -- the engines field was right and the workflow was
+# wrong. The matrix now starts at the declared floor.
 
 on:
   push:
@@ -41,9 +44,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The package declares no engines field, so both a current and an older LTS are
-        # checked. A plugin that silently needs a newer Node is a support burden.
-        node: ["20", "22"]
+        # 22 is the declared floor, 24 is the version the plugin is developed on.
+        node: ["22", "24"]
 
     steps:
       - uses: actions/checkout@v4
@@ -52,17 +54,21 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
 
-      # No dependencies to install: the package has zero runtime and zero dev dependencies.
-      - name: Show the environment
+      # Catch a drift between the engines field and the code before the tests do it for you.
+      - name: zstd is available in this Node
         run: |
-          node --version
-          npm --version
+          node -e "
+            const zlib = require('node:zlib');
+            if (typeof zlib.zstdCompressSync !== 'function') {
+              console.error('this Node has no zstd support; package.json requires >=22.13.0');
+              process.exit(1);
+            }
+            console.log('zstd available on', process.version);
+          "
 
       - name: Decoder and usage-extractor suite
         run: node scripts/test-raw.mjs
 
-      # Proves the entry points at least parse under this Node version, which is the failure a
-      # user would hit first.
       - name: Entry points parse
         run: |
           set -euo pipefail
