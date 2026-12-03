@@ -1,0 +1,72 @@
+name: CI
+
+# WHAT THIS DOES AND DOES NOT COVER -- measured, not assumed.
+#
+# package.json declares five test scripts. Only one of them is hermetic:
+#
+#   test:core   selftest.mjs    reads the developer's real ~/.dsh session logs and asserts
+#                               against them. Exits 1 on a runner with no sessions.
+#   test:raw    test-raw.mjs    17 assertions over the zstd frame decoder and the usage
+#                               extractor. No filesystem state required. RUNS HERE.
+#   test:host   test-host.mjs   exercises the direct-read fallback against real sessions.
+#                               Exits 1 on a runner with no sessions.
+#   test:client test-client.cjs needs react/react-dom installed from a hardcoded developer
+#                               path; exits 2 here.
+#
+# Running `npm test` would chain core + raw + host and be red on every push. A permanently red
+# badge teaches people to ignore the badge, so this runs the one suite that is a real test of
+# the code rather than of the machine it is running on.
+#
+# The three excluded suites are worth keeping. They just need a fixture, not a developer's home
+# directory, before they can run here.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The package declares no engines field, so both a current and an older LTS are
+        # checked. A plugin that silently needs a newer Node is a support burden.
+        node: ["20", "22"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      # No dependencies to install: the package has zero runtime and zero dev dependencies.
+      - name: Show the environment
+        run: |
+          node --version
+          npm --version
+
+      - name: Decoder and usage-extractor suite
+        run: node scripts/test-raw.mjs
+
+      # Proves the entry points at least parse under this Node version, which is the failure a
+      # user would hit first.
+      - name: Entry points parse
+        run: |
+          set -euo pipefail
+          for f in lib/*.js scripts/*.mjs scripts/*.cjs; do
+            node --check "$f"
+          done
+          echo "all entry points parse"
