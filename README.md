@@ -232,7 +232,7 @@ NODE_PATH=<isolated node_modules> node scripts/test-client.cjs   # 25 — real R
 node scripts/compare-official.mjs  # parity report; exits non-zero on any drift
 ```
 
-94 assertions. The suite is built around **reverse samples**, because a detector that always
+69 assertions across 25 groups. The suite is built around **reverse samples**, because a detector that always
 fires passes any positive test:
 
 - Turning *Show cache detail* off must remove `data-cache-detail` — the switch's own
