@@ -196,7 +196,7 @@ NODE_PATH=<隔离 node_modules> node scripts/test-client.cjs   # 25 项 —— �
 node scripts/compare-official.mjs  # 口径对照报告；任何漂移都返回非 0
 ```
 
-共 94 项断言。测试围绕**反向样本**设计，因为「永远报警」的检测器能通过任何正向测试：
+共 69 项断言（25 个测试组）。测试围绕**反向样本**设计，因为「永远报警」的检测器能通过任何正向测试：
 
 - 关掉「显示缓存明细」后必须不出现 `data-cache-detail` —— 开关自己的说明文案里有「缓存写」，否则断言会被它满足。
 - 流式 `assistant/attempt` 里的 `999 × 4` 诱饵值不得进入总量。
